@@ -69,6 +69,7 @@ const langs = Object.keys(languages) as Lang[];
         <a href={toolHref(lang, 'settings')} aria-current={tool === 'settings' ? 'page' : undefined}>
           <span class="ic"><Icon name="settings" /></span> {t.nav.settings}
         </a>
+        <div class="version" title={`${t.prefs.version} ${__VERSION__}`}>{__VERSION__}</div>
       </nav>
     </aside>
 

@@ -29,7 +29,7 @@
       const moving = ac ? (t > lastT ? 'läuft' : 'STEHT') : '–';
       const n = m.scheduled;
       debug = [
-        `Version: ${__BUILD__}`,
+        `Version: ${__VERSION__} · gebaut ${__BUILD__}`,
         `AudioContext: ${audioState()} · Uhr ${t.toFixed(2)} s (${moving}) · ${ac?.sampleRate ?? '–'} Hz`,
         `Metronom läuft: ${m.running} · Klicks geplant: ${n}${m.running ? (n > lastN ? ' (+)' : ' (keine neuen!)') : ''}`,
         `Seite: ${document.visibilityState} · audioSession: ${playbackSession()} · Ausgabe: ${elementOutput() ? 'Audio-Element' : 'direkt'}`,

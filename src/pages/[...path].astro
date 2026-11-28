@@ -135,6 +135,10 @@ const themes = [
           <p class="note-small" style="margin:0">
             {t.prefs.aboutText} <a href="https://github.com/cesure/guitar-tools">github.com/cesure/guitar-tools</a>
           </p>
+          <p class="note-small" style="margin:8px 0 0">
+            {t.prefs.version}{' '}
+            {__COMMIT__ ? <a href={`https://github.com/cesure/guitar-tools/commit/${__COMMIT__}`}>{__VERSION__}</a> : __VERSION__}
+          </p>
         </div>
       </section>
     )

@@ -47,6 +47,7 @@ const de = {
     installHint: 'Im Browser-Menü „Zum Home-Bildschirm“ wählen – danach funktioniert Guitar Tools auch offline.',
     about: 'Über',
     aboutText: 'Kostenlos, ohne Anmeldung und ohne Tracking. Quellcode auf GitHub.',
+    version: 'Version',
   },
   finder: {
     title: 'Tonfinder',
@@ -261,6 +262,7 @@ const en: Messages = {
     installHint: 'Choose “Add to Home Screen” in your browser menu – Guitar Tools then works offline too.',
     about: 'About',
     aboutText: 'Free, no sign-up, no tracking. Source code on GitHub.',
+    version: 'Version',
   },
   finder: {
     title: 'Note Finder',

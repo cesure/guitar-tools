@@ -2,6 +2,21 @@
 import { defineConfig } from 'astro/config';
 import svelte from '@astrojs/svelte';
 import { AstroPWAIntegration } from '@vite-pwa/astro';
+import { execSync } from 'node:child_process';
+
+// Version = Datum des letzten Commits + Commit-Kennung (CalVer), z. B. „2026.11.28 · 008ff1c“.
+// Entsteht bei jedem Bau automatisch; „-dev“ bei nicht committeten Änderungen.
+const git = (args) => {
+  try {
+    return execSync(`git ${args}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return '';
+  }
+};
+const COMMIT = git('rev-parse --short HEAD');
+const DATE = git('log -1 --format=%cd --date=format:%Y.%m.%d') || new Date().toISOString().slice(0, 10).replaceAll('-', '.');
+const DIRTY = git('status --porcelain') ? '-dev' : '';
+const VERSION = COMMIT ? `${DATE} · ${COMMIT}${DIRTY}` : DATE;
 
 // Gehostet auf GitHub Pages unter https://cesure.github.io/guitar-tools/
 export default defineConfig({
@@ -12,7 +27,11 @@ export default defineConfig({
   vite: {
     server: { watch: { usePolling: process.env.GT_POLL === '1', interval: 300 } },
     // Bau-Zeitpunkt für die Debug-Anzeige (?debug) – zeigt, ob das Handy schon die neue Version hat
-    define: { __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC') },
+    define: {
+      __BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC'),
+      __VERSION__: JSON.stringify(VERSION),
+      __COMMIT__: JSON.stringify(COMMIT),
+    },
   },
   integrations: [
     svelte(),

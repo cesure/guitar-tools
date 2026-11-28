@@ -25,6 +25,8 @@ Skalen, Akkord-Finder. Live: https://cesure.github.io/guitar-tools/
   - `npm run dev`
   - `npm run build` – `astro check` + Build, muss fehlerfrei durchlaufen
   - `npm test` – Node-Tests (`tests/*.test.ts`) für die Tonerkennung (YIN)
+- Version (CalVer, automatisch): Datum des letzten Commits + Commit-Kennung, z. B. `2026.11.28 · 008ff1c`,
+  erzeugt in `astro.config.mjs` (`__VERSION__`). Sichtbar in Einstellungen → Über, Seitenleiste und `?debug`.
 - Routing: `src/pages/[...path].astro`. Deutsch ohne Präfix, Englisch unter `/en/`, alte `/de/`-Links
   leiten weiter.
 - Komponenten: `src/components` (Metronome, Tuner, NoteFinder, ScaleMap, ChordChart, MicPanel,

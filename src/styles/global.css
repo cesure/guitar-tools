@@ -50,6 +50,7 @@ a { color: inherit; }
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 .nav-group { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding: 18px 12px 6px; }
 .nav-bottom { margin-top: auto; border-top: 1px solid var(--line); padding-top: 10px; }
+.nav-bottom .version { padding: 8px 12px 0; font-size: 11px; color: var(--muted); opacity: .7; font-variant-numeric: tabular-nums; }
 .soon { margin-left: auto; font-size: 11px; border: 1px solid var(--line); padding: 1px 7px; border-radius: 99px; color: var(--muted); }
 .ic { width: 20px; display: inline-flex; justify-content: center; flex-shrink: 0; }
 
