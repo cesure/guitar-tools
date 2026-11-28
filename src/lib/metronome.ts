@@ -2,8 +2,13 @@ import { audio, output } from './audio';
 
 /**
  * Metronom mit Vorausplanung auf der Audio-Uhr ("lookahead scheduling").
- * Ein Timer läuft alle 25 ms und plant alle Klicks der nächsten 100 ms exakt im AudioContext ein.
+ * Ein Taktgeber läuft alle 25 ms und plant alle Klicks der nächsten 100 ms exakt im AudioContext ein.
  * So bleibt das Timing stabil, auch wenn der Browser-Thread kurz beschäftigt ist.
+ *
+ * Hintergrund-Tabs: Browser bremsen Timer dort auf ~1× pro Sekunde (oder seltener). Deshalb
+ * - läuft der Taktgeber in einem Web Worker (wird kaum gebremst),
+ * - wird bei verborgener Seite 2 s statt 0,1 s vorausgeplant,
+ * - springt der Takt nach einer Lücke im Raster weiter, statt neu anzusetzen.
  */
 export interface MetronomeCallbacks {
   /** Wird synchron zum hörbaren Schlag aufgerufen (beat = 0-basiert). */
@@ -29,7 +34,25 @@ export const METER_IDS = Object.keys(METERS) as MeterId[];
 export const SOUND_IDS: SoundId[] = ['click', 'wood', 'drums'];
 
 const LOOKAHEAD_S = 0.1;
+const LOOKAHEAD_HIDDEN_S = 2;
 const INTERVAL_MS = 25;
+
+/** Taktgeber in einem Web Worker; Rückfall auf setInterval, falls Worker nicht gehen. Gibt die Stopp-Funktion zurück. */
+function startTicker(ms: number, fn: () => void): () => void {
+  try {
+    const src = 'let id;onmessage=(e)=>{clearInterval(id);if(e.data>0)id=setInterval(()=>postMessage(0),e.data)}';
+    const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    const w = new Worker(url);
+    URL.revokeObjectURL(url);
+    w.onmessage = fn;
+    w.postMessage(ms);
+    return () => w.terminate();
+  } catch {
+    const id = setInterval(fn, ms);
+    return () => clearInterval(id);
+  }
+}
+const pageHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
 
 export class Metronome {
   bpm = 96;
@@ -43,7 +66,9 @@ export class Metronome {
   private tick = 0;
   private bar = 0;
   private nextTime = 0;
-  private timer: ReturnType<typeof setInterval> | null = null;
+  private stopTicker: (() => void) | null = null;
+  /** Zählt Starts – verspätete Anzeige-Rückrufe eines früheren Laufs werden verworfen */
+  private run = 0;
   private noise: AudioBuffer | null = null;
   /** Anzahl geplanter Klicks (für ?debug) */
   scheduled = 0;
@@ -83,33 +108,56 @@ export class Metronome {
   }
 
   get running() {
-    return this.timer !== null;
+    return this.stopTicker !== null;
   }
 
   start() {
     if (this.running) return;
     const ac = audio();
+    this.run++;
     this.tick = 0;
     this.bar = 0;
+    this.ctx = ac;
     this.nextTime = ac.currentTime + 0.06;
-    this.timer = setInterval(() => this.schedule(), INTERVAL_MS);
+    this.stopTicker = startTicker(INTERVAL_MS, () => this.schedule());
     this.schedule();
   }
 
   stop() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.stopTicker?.();
+    this.stopTicker = null;
+    this.run++;
+    // Schon vorausgeplante Klicks (im Hintergrund bis zu 2 s) sofort verstummen lassen:
+    // Ausgang trennen, beim nächsten Start entsteht ein neuer
+    this.busGain?.disconnect();
+    this.busGain = null;
   }
 
   private schedule() {
     const ac = audio();
-    // Neue Audio-Ausgabe (eigene Uhr ab 0) oder Pause (Hintergrund, Sperre): Takt sofort neu ansetzen,
-    // statt verpasste Klicks nachzuholen oder auf einen Zeitpunkt der alten Uhr zu warten
-    if (ac !== this.ctx || this.nextTime < ac.currentTime - 0.2) {
+    if (ac !== this.ctx) {
+      // Neue Audio-Ausgabe (eigene Uhr ab 0): Takt neu ansetzen
       this.ctx = ac;
       this.nextTime = ac.currentTime + 0.05;
+    } else if (this.nextTime < ac.currentTime - 60) {
+      // sehr lange Pause (z. B. Rechner schlief): einfach neu ansetzen
+      this.nextTime = ac.currentTime + 0.05;
+    } else if (this.nextTime < ac.currentTime - 0.02) {
+      // Lücke (Tab gebremst, Rechner beschäftigt): verpasste Klicks nicht nachholen, aber im Raster bleiben
+      const step = 60 / Math.max(1, this.bpm) / Math.max(1, this.subdivision);
+      const perBar = (METERS[this.meter] ?? METERS['4/4']).beats * Math.max(1, this.subdivision);
+      const missed = Math.ceil((ac.currentTime + 0.02 - this.nextTime) / step);
+      for (let i = 0; i < missed; i++) {
+        this.nextTime += step;
+        this.tick++;
+        if (this.tick % perBar === 0) {
+          this.bar++;
+          this.cb.onBar?.(this.bar);
+        }
+      }
     }
-    while (this.nextTime < ac.currentTime + LOOKAHEAD_S) {
+    const lookahead = pageHidden() ? LOOKAHEAD_HIDDEN_S : LOOKAHEAD_S;
+    while (this.nextTime < ac.currentTime + lookahead) {
       const m = METERS[this.meter] ?? METERS['4/4'];
       const sub = Math.max(1, this.subdivision);
       const perBar = m.beats * sub;
@@ -125,7 +173,8 @@ export class Metronome {
 
       if (isBeat && this.cb.onBeat) {
         const delay = Math.max(0, (this.nextTime - ac.currentTime) * 1000);
-        setTimeout(() => this.running && this.cb.onBeat?.(beat), delay);
+        const run = this.run;
+        setTimeout(() => run === this.run && this.cb.onBeat?.(beat), delay);
       }
 
       this.scheduled++;
